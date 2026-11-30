@@ -1,0 +1,65 @@
+name: voz
+on:
+  workflow_dispatch:
+    inputs:
+      texto:
+        description: nome do texto cifrado em textos/ (sem o .enc)
+        required: true
+      partes:
+        description: as linhas a gravar, em lista
+        default: "[0]"
+      exag:
+        default: "0.8"
+permissions:
+  contents: read
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ${{ fromJSON(inputs.partes) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/pip
+          key: chatterbox-0.1.7-whisper-v2
+      - name: instalar
+        run: |
+          pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install chatterbox-tts==0.1.7 faster-whisper==1.1.1 num2words==0.5.14
+      - name: abrir a voz e o texto (cifrados)
+        env:
+          VOZ_SENHA: ${{ secrets.VOZ_SENHA }}
+          TEXTO: ${{ inputs.texto }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in voz/ref.enc -out ref.wav -pass env:VOZ_SENHA
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "textos/$TEXTO.enc" -out texto.txt -pass env:VOZ_SENHA
+      - name: gerar
+        env:
+          EXAG: ${{ inputs.exag }}
+        run: python gerar.py ref.wav ${{ matrix.parte }} parte.wav texto.txt
+      - name: fechar a saida (cifrada)
+        if: always()
+        env:
+          VOZ_SENHA: ${{ secrets.VOZ_SENHA }}
+        run: |
+          if [ -f parte.wav ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in parte.wav -out parte-${{ matrix.parte }}.enc -pass env:VOZ_SENHA
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in parte.json -out parte-${{ matrix.parte }}.json.enc -pass env:VOZ_SENHA
+          fi
+          rm -f ref.wav texto.txt parte.wav parte.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parte-${{ matrix.parte }}
+          path: |
+            parte-${{ matrix.parte }}.enc
+            parte-${{ matrix.parte }}.json.enc
+          retention-days: 1

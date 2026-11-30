@@ -1,0 +1,7 @@
+# A senha da voz e tudo o que sai em claro ficam so no PC
+.env
+saida/
+*.wav
+*.mp3
+textos/*.txt
+__pycache__/
