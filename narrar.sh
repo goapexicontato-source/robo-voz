@@ -20,7 +20,8 @@ if [ "$MODO" = "pedir" ]; then
   git add "textos/$NOME.enc" && git commit -q -m "texto $NOME (cifrado)" -- "textos/$NOME.enc"
   git push -q origin main || { echo "ERRO: o envio falhou"; exit 1; }
   PARTES="[$(seq -s, 0 $((N - 1)))]"
-  gh workflow run voz.yml -R $REPO -f texto="$NOME" -f partes="$PARTES" || exit 1
+  # EXAG=1.0 bash narrar.sh <nome>  muda a expressao (0.8 e a aprovada no Tiao a 18/11)
+  gh workflow run voz.yml -R $REPO -f texto="$NOME" -f partes="$PARTES" -f exag="${EXAG:-0.8}" || exit 1
   sleep 8
   RODADA=$(gh run list -R $REPO --workflow voz.yml --limit 1 --json databaseId --jq '.[0].databaseId')
   echo "RODADA $RODADA ($N falas). Quando acabar: bash narrar.sh $NOME trazer $RODADA"
